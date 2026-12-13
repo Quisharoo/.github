@@ -19,7 +19,8 @@ const slug = process.env.GITHUB_REPOSITORY ?? remote.match(/github\.com[:/](.+?)
 const name = slug.split("/")[1];
 const meta = JSON.parse(sh("gh", ["api", `repos/${slug}`]));
 const topics = meta.topics ?? [];
-const writing = topics.includes("writing");
+// prose and websites only need a title, summary and license; other sections are optional
+const writing = topics.some((t) => ["writing", "website"].includes(t));
 
 const SECTIONS = ["use", "how it works", "develop", "license"];
 const MAX_LINES = 120;

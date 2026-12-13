@@ -24,7 +24,7 @@ the one command that tells you whether a change is right, in a code block.
 
 - headings are lowercase. `###` subsections are fine inside a section.
 - no badges, no emoji, at most 120 lines.
-- a repo with the `writing` topic is prose, not software: it only needs the title, summary and license.
+- a repo with the `writing` or `website` topic isn't a tool to install: it only needs the title, summary and license. other sections are optional.
 
 ## repo
 
