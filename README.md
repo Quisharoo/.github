@@ -2,7 +2,9 @@
 
 The shared standard for every public Quisharoo repo: one readme shape, one checker, one workflow.
 
-Read [STANDARD.md](STANDARD.md) for the rules. Each repo opts in with:
+## use
+
+Add this file to a repo, then make its checks pass. [STANDARD.md](STANDARD.md) lists the rules.
 
 ```yaml
 # .github/workflows/standard.yml
@@ -18,7 +20,17 @@ jobs:
     uses: Quisharoo/.github/.github/workflows/standard.yml@main
 ```
 
-Check a local clone with `node check-repo.mjs <path>`.
+## how it works
+
+Every rule in [STANDARD.md](STANDARD.md) is enforced by [check-repo.mjs](check-repo.mjs), a single Node file with no dependencies, plus a link check. A rule that isn't checked isn't a rule. Each repo calls the same workflow at `@main`, so changing the standard here changes it everywhere, and the weekly run catches links that rot between pushes.
+
+The README summary is the only copy of a repo's one-line description: `--fix` copies it to GitHub, and the check fails if they differ.
+
+## develop
+
+```sh
+node check-repo.mjs <path-to-a-clone> [--fix]
+```
 
 ## license
 
