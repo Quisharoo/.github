@@ -1,23 +1,143 @@
 #!/usr/bin/env node
 // Checks a repo against STANDARD.md. Usage: node check-repo.mjs [dir] [--fix]
 // Needs `gh` signed in (or GH_TOKEN in CI) to read the GitHub description.
-import { execFileSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { existsSync, readFileSync, lstatSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
+import { createHash } from "node:crypto";
+import { once } from "node:events";
+import { pipeline } from "node:stream/promises";
+
+// Compare candidates without publishing the owner's identifiers.
+const digest = value => createHash("sha256").update(value.toLowerCase()).digest("hex");
+const personal = new Set([
+  "151f887799c7ac121e65c74e2894bee567cf148bc06c733b2385eb86bb080c39",
+  "e4981f0b83ed316c653535e961c4342dc7f683439d1aac1a5c4e042dd790f528",
+  "294aa8d75483b8331e3ba6a7f24aea15202747f36de65197e7bc6194880b2558",
+  "047de0f543c7e3596bb6dbd0e65f2c30357720a63eca423f08c52fae314f6806",
+  "9fe430e5274621be518924ed90d2355f39eeb1d4d98fb00ea0022f3a26ba5595",
+  "07ed400759a0f606a8b5bfa84712aabe7d1b1c45cb6536c8a5727446b6647b84",
+  "c00ba46a18301090415137204d384fcd23d85f92a342c81f58f3cc2f5a9421fc",
+  "d6a81f224bbf2f7c22baddbd5d40730eb20cfb0b3d74e10cab61788214caceb1",
+]);
+const privateRules = [
+  ["private DNS name", /\b[\w-]+\.ts\.net\b/i],
+  ["shared network address", /\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){2}\b/],
+  ["private key", /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----/],
+  ["provider token", /\b(?:gh[pousr]_[a-z\d]{30,}|github_pat_[a-z\d_]{22,}|xox[baprs]-[a-z\d-]{10,}|sk-(?:proj-)?[a-z\d_-]{24,}|(?:AKIA|ASIA)[A-Z\d]{16}|sk_live_[a-z\d]{20,}|glpat-[\w-]{20,})/i],
+  ["raw secret", /^\s*[a-f\d]{64}\s*$/i],
+];
+function inspect(path, content) {
+  for (const [i, line] of content.split("\n").entries()) {
+    if (/\bpublic-ok:\s+\S/.test(line)) continue;
+    let reason = privateRules.find(([, pattern]) => pattern.test(line))?.[0];
+    if (/\/users\/|@/i.test(line)) {
+      for (const [candidate] of line.matchAll(/\/Users\/[\w-]+|[\w.+-]{1,64}@[\w.-]{1,128}\.[a-z]+/gi)) {
+        if (personal.has(digest(candidate))) reason = "personal address or path";
+      }
+    }
+    // Common words are private only in host position.
+    if (/ssh|scp|sftp|rsync|host|@/i.test(line)) {
+      for (const [, host] of line.matchAll(/(?:\b(?:ssh|scp|sftp|rsync|Host(?:Name)?)\s+(?:-[ipFJlo]\s+\S+\s+|-[^\s]+\s+)*|ssh:\/\/|@)(?:[\w.-]+@)?([\w-]+)\b(?!\.[\w-])/gi)) {
+        if (personal.has(digest(host))) reason = "private SSH host";
+      }
+    }
+    // A literal synthetic PEM fixture, including its entire body and footer.
+    if (reason === "private key" && digest(line) === "aeed38a39e8b6d2438b144cff3950c439e11813e65e25380daf0e001e46217e7") continue;
+    if (reason) fail(`${path}:${i + 1}: ${reason}. Remove from affected commits or mark a harmless example with public-ok: and a reason on that line.`);
+  }
+}
+
+// Read each reachable blob once, including files deleted before the tip.
+// Git frames objects by byte length, even when a file contains newlines or NULs.
+async function history(revisions) {
+  const options = { cwd: dir, stdio: ["pipe", "pipe", "inherit"] };
+  const list = spawn("git", ["rev-list", "--objects", "--filter=object:type=blob", ...revisions], options);
+  const cat = spawn("git", ["cat-file", "--batch=%(objectname) %(objecttype) %(objectsize) %(rest)"], options);
+  const done = Promise.all([once(list, "close"), once(cat, "close"), pipeline(list.stdout, cat.stdin)]);
+  list.stdin.end();
+  let header = null, remaining = 0, chunks = [];
+  for await (let chunk of cat.stdout) {
+    while (chunk.length) {
+      const end = header ? Math.min(remaining, chunk.length) : chunk.indexOf(10) + 1 || chunk.length;
+      chunks.push(chunk.subarray(0, end));
+      chunk = chunk.subarray(end);
+      if (header) {
+        remaining -= end;
+        if (remaining) continue;
+        const [id, type, , path] = header;
+        if (type === "blob") inspect(`${path || "(blob)"} (${id.slice(0, 12)})`, Buffer.concat(chunks).toString());
+        header = null;
+      } else {
+        if (chunks.at(-1).at(-1) !== 10) continue;
+        header = Buffer.concat(chunks).toString().trimEnd().match(/^(\S+) (\w+) (\d+) ?(.*)$/)?.slice(1);
+        if (!header) throw Error("Cannot read Git object. Fetch missing history and retry.");
+        remaining = Number(header[2]) + 1;
+      }
+      chunks = [];
+    }
+  }
+  const [[a], [b]] = await done;
+  if (a || b || header || chunks.length) throw Error("Incomplete privacy scan. Fetch missing history and retry.");
+}
 
 const args = process.argv.slice(2);
 const fix = args.includes("--fix");
-const dir = args.find((a) => !a.startsWith("--")) ?? ".";
+const hook = args[0] === "--pre-push";
+const dir = hook ? "." : args.find((a) => !a.startsWith("--")) ?? ".";
 const failures = [];
 const fail = (message) => failures.push(message);
 
 const sh = (cmd, cmdArgs) =>
   execFileSync(cmd, cmdArgs, { cwd: dir, encoding: "utf8" }).trim();
 
+async function beforePush() {
+  const origin = spawnSync("git", ["remote", "get-url", "--push", "origin"], { encoding: "utf8" });
+  const slug = origin.stdout?.trim().match(/^(?:(?:https?|ssh):\/\/(?:[^/]*@)?github\.com(?::\d+)?\/|(?:git@)?github\.com:)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i)?.[1];
+  if (!slug) return;
+  const tips = readFileSync(0, "utf8").trim().split("\n")
+    .map(line => line.split(" ")[1]).filter(id => id && !/^0+$/.test(id));
+  if (!tips.length) return;
+  const visibility = spawnSync("gh", ["api", "--hostname", "github.com", `repos/${slug}`, "--jq", ".visibility"], { encoding: "utf8" });
+  if (visibility.status !== 0 || !["public", "private", "internal"].includes(visibility.stdout.trim())) {
+    console.error(`Cannot verify ${slug}. Check gh auth status and connectivity, then retry.`);
+    process.exit(1);
+  }
+  if (visibility.stdout.trim() !== "public") return;
+  // Inspect the objects being sent, even on a new branch or a push from a dirty tree.
+  await history([...tips, "--not", "--remotes=origin"]);
+}
+
+if (hook || args.includes("--history")) {
+  if (hook) await beforePush();
+  else {
+    if (sh("git", ["rev-parse", "--is-shallow-repository"]) === "true") throw Error("Run git fetch --unshallow before checking history.");
+    await history(["--all"]);
+  }
+  failures.forEach(message => console.error(message));
+  process.exit(failures.length ? 1 : 0);
+}
+
+const tracked = execFileSync("git", ["ls-files", "-z"], { cwd: dir, encoding: "utf8", maxBuffer: 64 << 20 }).split("\0").filter(Boolean);
+for (const path of tracked) {
+  const file = join(dir, path);
+  const stat = lstatSync(file, { throwIfNoEntry: false });
+  if (stat?.isSymbolicLink()) inspect(path, readlinkSync(file));
+  else if (stat?.isFile()) inspect(path, readFileSync(file, "utf8"));
+}
+if (failures.length) {
+  failures.forEach(message => console.error(message));
+  process.exit(1);
+}
+
 const remote = sh("git", ["remote", "get-url", "origin"]);
 const slug = process.env.GITHUB_REPOSITORY ?? remote.match(/github\.com[:/](.+?)(\.git)?$/)[1];
 const name = slug.split("/")[1];
 const meta = JSON.parse(sh("gh", ["api", `repos/${slug}`]));
+for (const feature of ["secret_scanning", "secret_scanning_push_protection"]) {
+  const status = meta.security_and_analysis?.[feature]?.status;
+  if (status && status !== "enabled") fail(`enable ${feature} with settings.sh`);
+}
 const topics = meta.topics ?? [];
 // prose and websites only need a title, summary and license; other sections are optional
 const writing = topics.some((t) => ["writing", "website"].includes(t));
@@ -98,7 +218,6 @@ const claude = join(dir, "CLAUDE.md");
 if (existsSync(claude) && readFileSync(claude, "utf8").trim() !== "@AGENTS.md") {
   fail('CLAUDE.md may only contain "@AGENTS.md"; put instructions in AGENTS.md');
 }
-const tracked = sh("git", ["ls-files"]).split("\n");
 if (tracked.includes("agents.md")) fail("rename agents.md to AGENTS.md");
 
 // the checks run on their own
