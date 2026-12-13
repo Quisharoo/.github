@@ -1,0 +1,42 @@
+# the public repo standard
+
+every public Quisharoo repo follows the same shape, so a reader knows where to look and an agent can't drift from it. [check-repo.mjs](check-repo.mjs) enforces every rule here; if a rule isn't checked, it isn't a rule.
+
+## readme
+
+```
+# <repo name, hyphens may be spaces>
+
+<one sentence: what it is and who it's for. identical to the GitHub description.>
+
+## use
+how to install and run it, with a code block.
+
+## how it works
+the one or two decisions that shape the code, and why.
+
+## develop
+the one command that tells you whether a change is right, in a code block.
+
+## license
+<spdx name>, see [LICENSE](LICENSE).
+```
+
+- headings are lowercase. `###` subsections are fine inside a section.
+- no badges, no emoji, at most 120 lines.
+- a repo with the `writing` topic is prose, not software: it only needs the title, summary and license.
+
+## repo
+
+- a `LICENSE` file. new code is MIT.
+- one instructions file for agents: `AGENTS.md`. a `CLAUDE.md` may only contain `@AGENTS.md`.
+- every link in tracked markdown and html resolves, without redirects.
+- `.github/workflows/standard.yml` calls the shared workflow, so the checks run on every pull request, every push to main and weekly.
+
+## fix it
+
+```sh
+node check-repo.mjs <path-to-repo> --fix
+```
+
+`--fix` copies the readme summary to the GitHub description. everything else is yours to fix.

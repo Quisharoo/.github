@@ -1,0 +1,31 @@
+# Shared by every public Quisharoo repo. Call it from .github/workflows/standard.yml:
+#   jobs:
+#     standard:
+#       uses: Quisharoo/.github/.github/workflows/standard.yml@main
+name: standard
+
+on:
+  workflow_call:
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          repository: Quisharoo/.github
+          path: .standard
+      - name: readme, license and agent files
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node .standard/check-repo.mjs .
+      - name: list tracked markdown and html
+        id: files
+        run: echo "list=$(git ls-files '*.md' '*.html' | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+      - name: links
+        uses: lycheeverse/lychee-action@v2
+        with:
+          # linkedin and npm refuse bots. no redirects, so a renamed repo or moved page fails.
+          args: --no-progress --root-dir "${{ github.workspace }}" --exclude linkedin.com --exclude npmjs.com --exclude localhost --exclude 127.0.0.1 --max-redirects 0 --accept 200..=299,429 ${{ steps.files.outputs.list }}
+          fail: true
