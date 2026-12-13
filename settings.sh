@@ -1,0 +1,51 @@
+#!/usr/bin/env bash
+# Apply the shared repo settings to every public, non-archived, non-fork Quisharoo repo.
+# Idempotent: run it again after creating a repo. Needs gh with admin on the repos.
+#   ./settings.sh            all repos
+#   ./settings.sh my-repo    one repo
+set -euo pipefail
+
+owner=Quisharoo
+ruleset='{
+  "name": "standard",
+  "target": "branch",
+  "enforcement": "active",
+  "conditions": {"ref_name": {"include": ["~DEFAULT_BRANCH"], "exclude": []}},
+  "bypass_actors": [{"actor_id": 5, "actor_type": "RepositoryRole", "bypass_mode": "pull_request"}],
+  "rules": [
+    {"type": "deletion"},
+    {"type": "non_fast_forward"},
+    {"type": "pull_request", "parameters": {
+      "required_approving_review_count": 0,
+      "dismiss_stale_reviews_on_push": false,
+      "require_code_owner_review": false,
+      "require_last_push_approval": false,
+      "required_review_thread_resolution": false,
+      "allowed_merge_methods": ["squash"]}},
+    {"type": "required_status_checks", "parameters": {
+      "strict_required_status_checks_policy": false,
+      "required_status_checks": [{"context": "standard / check"}]}}
+  ]
+}'
+
+if [ $# -gt 0 ]; then
+  repos="$*"
+else
+  repos=$(gh repo list "$owner" --visibility public --no-archived --source --limit 200 --json name --jq '.[].name')
+fi
+
+for repo in $repos; do
+  slug="$owner/$repo"
+  gh repo edit "$slug" --delete-branch-on-merge --enable-squash-merge \
+    --enable-merge-commit=false --enable-rebase-merge=false >/dev/null
+  gh api -X PUT "repos/$slug/vulnerability-alerts" >/dev/null
+  gh api -X PUT "repos/$slug/automated-security-fixes" >/dev/null
+  gh api -X PUT "repos/$slug/private-vulnerability-reporting" >/dev/null
+  id=$(gh api "repos/$slug/rulesets" --jq '.[] | select(.name == "standard") | .id')
+  if [ -n "$id" ]; then
+    gh api -X PUT "repos/$slug/rulesets/$id" --input - <<<"$ruleset" >/dev/null
+  else
+    gh api -X POST "repos/$slug/rulesets" --input - <<<"$ruleset" >/dev/null
+  fi
+  echo "$slug: settings applied"
+done
