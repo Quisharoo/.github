@@ -30,9 +30,21 @@ ruleset='{
 
 if [ $# -gt 0 ]; then
   repos="$*"
+  public="$repos"
 else
+  public=$(gh repo list "$owner" --visibility public --no-archived --limit 200 --json name --jq '.[].name')
   repos=$(gh repo list "$owner" --visibility public --no-archived --source --limit 200 --json name --jq '.[].name')
 fi
+
+# Forks get the same protection without changing how upstream branches merge.
+for repo in $public; do
+  slug="$owner/$repo"
+  gh api -X PATCH "repos/$slug" \
+    -f 'security_and_analysis[secret_scanning][status]=enabled' \
+    -f 'security_and_analysis[secret_scanning_push_protection][status]=enabled' >/dev/null
+  gh api "repos/$slug" --jq '.security_and_analysis | [.secret_scanning.status, .secret_scanning_push_protection.status] | join(" ")' |
+    grep -qx 'enabled enabled' || { echo "$slug: enable secret scanning and push protection in GitHub settings" >&2; exit 1; }
+done
 
 for repo in $repos; do
   slug="$owner/$repo"

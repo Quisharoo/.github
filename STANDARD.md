@@ -33,13 +33,19 @@ the one command that tells you whether a change is right, in a code block.
 - every link in tracked markdown and html resolves, without redirects.
 - `.github/workflows/standard.yml` calls the shared workflow, so the checks run on every pull request, every push to main and weekly.
 
+## nothing private
+
+the checker scans tracked files for private network names and addresses, personal paths and email, SSH aliases in host position, private key headers and common token formats. it prints the file, line and rule without quoting the match. remove private data from unpublished commits before pushing. for a harmless example only, add a comment containing `public-ok:` and a reason on that line.
+
+the same checker runs before push on the owner's machines for public GitHub origins. it checks outgoing objects, including intermediate commits. the weekly run checks all fetched history (`--history` on a full clone). a historical finding names the blob so you can locate it with `git log --all --find-object=<blob>`. rotate exposed credentials immediately.
+
 ## settings
 
 [settings.sh](settings.sh) applies these to every public repo, and the checker reads them back:
 
 - the default branch can't be deleted or force-pushed, takes changes only through pull requests, and needs `standard / check` to pass. no approvals are required; admins can override a pull request, not push past it.
 - squash merges only, and the branch is deleted after.
-- dependabot alerts and security fixes, secret scanning and private vulnerability reporting are on.
+- dependabot alerts and security fixes, secret scanning, push protection and private vulnerability reporting are on.
 
 [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md) here apply to every repo that has none of its own.
 

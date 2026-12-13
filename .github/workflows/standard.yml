@@ -12,10 +12,15 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: ${{ github.event_name == 'schedule' && '0' || '1' }}
       - uses: actions/checkout@v4
         with:
           repository: Quisharoo/.github
           path: .standard
+      - name: check private data in history
+        if: github.event_name == 'schedule'
+        run: node .standard/check-repo.mjs . --history
       - name: readme, license and agent files
         env:
           GH_TOKEN: ${{ github.token }}
