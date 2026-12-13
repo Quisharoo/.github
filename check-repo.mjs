@@ -102,6 +102,21 @@ const tracked = sh("git", ["ls-files"]).split("\n");
 if (tracked.includes("agents.md")) fail("rename agents.md to AGENTS.md");
 
 // the checks run on their own
+// settings: ./settings.sh applies these; the default branch must be protected by them
+const rules = JSON.parse(sh("gh", ["api", `repos/${slug}/rules/branches/${meta.default_branch}`]));
+const ruleTypes = new Set(rules.map((r) => r.type));
+for (const type of ["deletion", "non_fast_forward", "pull_request", "required_status_checks"]) {
+  if (!ruleTypes.has(type)) fail(`${meta.default_branch} is missing the ${type} rule: run settings.sh`);
+}
+const required = rules
+  .filter((r) => r.type === "required_status_checks")
+  .flatMap((r) => r.parameters.required_status_checks.map((c) => c.context));
+if (!required.includes("standard / check")) fail(`${meta.default_branch} must require the "standard / check" status: run settings.sh`);
+// merge settings are only visible with push access, so CI's read-only token skips this
+if ("delete_branch_on_merge" in meta && (meta.allow_merge_commit || meta.allow_rebase_merge || !meta.delete_branch_on_merge)) {
+  fail("merging must be squash only, deleting the branch after: run settings.sh");
+}
+
 const caller = join(dir, ".github/workflows/standard.yml");
 if (!existsSync(caller) || !readFileSync(caller, "utf8").includes("Quisharoo/.github/.github/workflows/standard.yml")) {
   fail(".github/workflows/standard.yml must call Quisharoo/.github/.github/workflows/standard.yml@main");

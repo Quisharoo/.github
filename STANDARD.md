@@ -33,10 +33,20 @@ the one command that tells you whether a change is right, in a code block.
 - every link in tracked markdown and html resolves, without redirects.
 - `.github/workflows/standard.yml` calls the shared workflow, so the checks run on every pull request, every push to main and weekly.
 
+## settings
+
+[settings.sh](settings.sh) applies these to every public repo, and the checker reads them back:
+
+- the default branch can't be deleted or force-pushed, takes changes only through pull requests, and needs `standard / check` to pass. no approvals are required; admins can override a pull request, not push past it.
+- squash merges only, and the branch is deleted after.
+- dependabot alerts and security fixes, secret scanning and private vulnerability reporting are on.
+
+[SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md) here apply to every repo that has none of its own.
+
 ## fix it
 
 ```sh
 node check-repo.mjs <path-to-repo> --fix
 ```
 
-`--fix` copies the readme summary to the GitHub description. everything else is yours to fix.
+`--fix` copies the readme summary to the GitHub description. `./settings.sh <repo>` applies the settings. everything else is yours to fix.
