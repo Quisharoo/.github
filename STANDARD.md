@@ -25,7 +25,7 @@ every public Quisharoo repo follows the same shape, so a reader knows where to l
 - [the PR check](independent-pr/check.mjs) rejects work stacked on another open PR. wait for the parent to merge, then rebase onto main. if both branches have advanced, the older PR keeps the shared commits.
 
 - a `LICENSE` file. new code is MIT.
-- one instructions file for agents: `AGENTS.md`. a `CLAUDE.md` may only contain `@AGENTS.md`.
+- one instructions file for agents: `AGENTS.md`. a `CLAUDE.md` may only contain `@AGENTS.md`. it carries the [delegation manifesto](https://github.com/Quisharoo/delegation-manifesto/blob/main/principles.md#using-them-in-a-repo)'s adoption text word for word, and a `## Review guidelines` section with its review line. the checker reads the manifesto live, so a changed manifesto fails stale copies.
 - every link in tracked markdown and html resolves, without redirects.
 - a repo's own required status checks are listed in `.github/required-checks`, one per line; `settings.sh` requires them and nothing else is required. revisit if the file is mostly edited to catch up with changes made in github's settings: then have `settings.sh` read the ruleset instead.
 - `.github/workflows/standard.yml` calls the shared workflow, so the checks run on every pull request, every push to main and weekly.

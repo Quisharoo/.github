@@ -210,6 +210,39 @@ if (existsSync(claude) && readFileSync(claude, "utf8").trim() !== "@AGENTS.md") 
 }
 if (tracked.includes("agents.md")) fail("rename agents.md to AGENTS.md");
 
+// delegation principles: AGENTS.md carries the manifesto's own adoption text.
+// The manifesto owns that text; this reads it live, so a stale copy fails here.
+const MANIFESTO = "https://github.com/Quisharoo/delegation-manifesto/blob/main/principles.md#using-them-in-a-repo";
+const MANIFESTO_RAW = "https://raw.githubusercontent.com/Quisharoo/delegation-manifesto/main/principles.md";
+const agents = join(dir, "AGENTS.md");
+if (!existsSync(agents)) {
+  fail(`AGENTS.md is missing: add one carrying the delegation principles text from ${MANIFESTO}`);
+} else {
+  let manifesto = null;
+  for (let attempt = 0; attempt < 2 && manifesto === null; attempt++) {
+    try {
+      const res = await fetch(MANIFESTO_RAW);
+      if (res.ok) manifesto = await res.text();
+    } catch {}
+  }
+  const section = manifesto?.split(/^## using them in a repo$/m)[1]?.split(/^## /m)[0] ?? "";
+  const block = section.match(/```md\n([\s\S]*?)```/)?.[1].trim();
+  const review = section.match(/review guidelines: (.+)$/m)?.[1].trim();
+  if (manifesto === null) {
+    fail(`could not read ${MANIFESTO_RAW} to check AGENTS.md against it; retry`);
+  } else if (!block || !review) {
+    fail(`${MANIFESTO} no longer has a md block and a review-guidelines line to copy; fix the manifesto or this check`);
+  } else {
+    const text = readFileSync(agents, "utf8");
+    if (!text.includes(block)) {
+      fail(`AGENTS.md must carry the delegation principles, copied exactly from ${MANIFESTO} (one owner: update the copy, not the wording):\n\n${block}\n`);
+    }
+    if (!/^#+ review guidelines/im.test(text) || !text.toLowerCase().includes(review.toLowerCase())) {
+      fail(`AGENTS.md needs a "## Review guidelines" section containing: ${review[0].toUpperCase() + review.slice(1)}`);
+    }
+  }
+}
+
 // the checks run on their own
 // settings: ./settings.sh applies these; the default branch must be protected by them
 const rules = JSON.parse(sh("gh", ["api", `repos/${slug}/rules/branches/${meta.default_branch}`]));
