@@ -1,0 +1,5 @@
+name: Independent pull request
+description: Reject commits shared with another open pull request
+runs:
+  using: node24
+  main: index.mjs

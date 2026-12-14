@@ -22,6 +22,8 @@ every public Quisharoo repo follows the same shape, so a reader knows where to l
 
 ## repo
 
+- [the PR check](independent-pr/check.mjs) rejects work stacked on another open PR. wait for the parent to merge, then rebase onto main. if both branches have advanced, the older PR keeps the shared commits.
+
 - a `LICENSE` file. new code is MIT.
 - one instructions file for agents: `AGENTS.md`. a `CLAUDE.md` may only contain `@AGENTS.md`.
 - every link in tracked markdown and html resolves, without redirects.
