@@ -10,12 +10,14 @@ on:
 # Read-only token: the check reads repo metadata and never writes.
 permissions:
   contents: read
+  pull-requests: read
 
 jobs:
   check:
     runs-on: ubuntu-latest
     permissions:
       contents: read
+      pull-requests: read
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -26,6 +28,15 @@ jobs:
           persist-credentials: false
           repository: Quisharoo/.github
           path: .standard
+          ref: ${{ github.repository == 'Quisharoo/.github' && github.sha || 'main' }}
+      - name: Test independent PR fixtures
+        if: github.repository == 'Quisharoo/.github'
+        run: node --test .standard/independent-pr/check.test.mjs
+      - name: Check for stacked commits
+        if: github.event_name == 'pull_request'
+        uses: ./.standard/independent-pr
+        env:
+          GH_TOKEN: ${{ github.token }}
       - name: check private data in history
         if: github.event_name == 'schedule'
         run: node .standard/check-repo.mjs . --history
