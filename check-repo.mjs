@@ -139,10 +139,9 @@ for (const feature of ["secret_scanning", "secret_scanning_push_protection"]) {
   if (status && status !== "enabled") fail(`enable ${feature} with settings.sh`);
 }
 const topics = meta.topics ?? [];
-// prose and websites only need a title, summary and license; other sections are optional
+// prose and websites aren't tools to install: they don't need a code block
 const writing = topics.some((t) => ["writing", "website"].includes(t));
 
-const SECTIONS = ["use", "how it works", "develop", "license"];
 const MAX_LINES = 120;
 
 // readme
@@ -176,31 +175,22 @@ if (!existsSync(readmePath)) {
     }
   }
 
-  // headings outside code blocks
+  // headings outside code blocks. sections are named for the reader, so only
+  // license is fixed: it must exist and come last.
   let inCode = false;
   const headings = [];
   for (const line of lines) {
     if (line.startsWith("```")) inCode = !inCode;
     else if (!inCode && /^#{1,6} /.test(line)) headings.push(line);
   }
-  for (const h of headings) {
-    const text = h.replace(/^#+ /, "");
-    if (h !== lines[0] && text !== text.toLowerCase()) fail(`headings are lowercase: "${h}"`);
+  const h2 = headings.filter((h) => h.startsWith("## ")).map((h) => h.slice(3).trim().toLowerCase());
+  if (h2.at(-1) !== "license") {
+    fail(`README.md needs a "## license" section, last\n    found: ${h2.map((s) => `"## ${s}"`).join(", ") || "none"}`);
   }
 
-  const h2 = headings.filter((h) => h.startsWith("## ")).map((h) => h.slice(3));
-  const expected = writing ? h2.filter((h) => h === "license") : SECTIONS;
-  if (writing) {
-    if (!h2.includes("license")) fail('README.md needs a "## license" section');
-  } else if (h2.join("|") !== expected.join("|")) {
-    fail(`README.md sections must be exactly: ${SECTIONS.map((s) => `"## ${s}"`).join(", ")}\n    found: ${h2.map((s) => `"## ${s}"`).join(", ") || "none"}`);
-  }
-
-  if (!writing) {
-    const section = (title) => readme.split(/^## /m).find((s) => s.startsWith(`${title}\n`)) ?? "";
-    for (const title of ["use", "develop"]) {
-      if (!section(title).includes("```")) fail(`"## ${title}" needs a code block`);
-    }
+  // a tool shows how to install, run or check it in at least one code block
+  if (!writing && !readme.includes("```")) {
+    fail("README.md needs a code block that shows how to install, run or check it");
   }
 
   if (lines.length > MAX_LINES) fail(`README.md has ${lines.length} lines; keep it to ${MAX_LINES}`);

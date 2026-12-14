@@ -9,22 +9,18 @@ every public Quisharoo repo follows the same shape, so a reader knows where to l
 
 <one sentence: what it is and who it's for. identical to the GitHub description.>
 
-## use
-how to install and run it, with a code block.
-
-## how it works
-the one or two decisions that shape the code, and why.
-
-## develop
-the one command that tells you whether a change is right, in a code block.
+<sections named for the reader, in plain English: the problem it solves, what it
+does, how to start. technical detail belongs in docs/, linked from here.>
 
 ## license
 <spdx name>, see [LICENSE](LICENSE).
 ```
 
-- headings are lowercase. `###` subsections are fine inside a section.
+- write for a person deciding whether to use it, and let agents follow the links.
+- a tool shows how to install, run or check it in at least one code block.
+- `## license` is the last section.
 - no badges, no emoji, at most 120 lines.
-- a repo with the `writing` or `website` topic isn't a tool to install: it only needs the title, summary and license. other sections are optional.
+- a repo with the `writing` or `website` topic isn't a tool to install, so it doesn't need a code block.
 
 ## repo
 
