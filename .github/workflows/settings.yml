@@ -1,0 +1,43 @@
+# Applies settings.sh to every public Quisharoo repo, so a merged
+# .github/required-checks (or a change to settings.sh) takes effect without
+# anyone running it by hand. Hourly, on a settings.sh change, or now with:
+#   gh workflow run settings.yml -R Quisharoo/.github
+#
+# Needs the SETTINGS_TOKEN secret: a fine-grained personal access token owned
+# by Quisharoo, for all repositories, with Administration: read and write and
+# Contents: read (Metadata: read comes with it).
+name: settings
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  push:
+    branches: [main]
+    paths: [settings.sh, .github/workflows/settings.yml]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: settings
+  cancel-in-progress: false
+
+jobs:
+  apply:
+    if: github.repository == 'Quisharoo/.github' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: apply settings to every public repo
+        env:
+          GH_TOKEN: ${{ secrets.SETTINGS_TOKEN }}
+        run: |
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::add the SETTINGS_TOKEN secret to Quisharoo/.github (see the header of .github/workflows/settings.yml)"
+            exit 1
+          fi
+          ./settings.sh

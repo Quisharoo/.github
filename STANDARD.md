@@ -39,7 +39,7 @@ the same checker runs before push on the owner's machines for public GitHub orig
 
 ## settings
 
-[settings.sh](settings.sh) applies these to every public repo, and the checker reads them back:
+[settings.sh](settings.sh) applies these to every public repo, and the checker reads them back. the [settings workflow](.github/workflows/settings.yml) runs it hourly and when it changes, so a merged `.github/required-checks` takes effect without anyone running it; until then the checker warns on pull requests and pushes, and fails on the weekly run:
 
 - the default branch can't be deleted or force-pushed, takes changes only through pull requests, and needs `standard / check` to pass. no approvals are required; admins can override a pull request, not push past it.
 - squash merges only, and the branch is deleted after. Auto-merge is allowed, so the owner's PRs merge once required checks pass.
@@ -55,4 +55,4 @@ the same checker runs before push on the owner's machines for public GitHub orig
 node check-repo.mjs <path-to-repo> --fix
 ```
 
-`--fix` copies the readme summary to the GitHub description. `./settings.sh <repo>` applies the settings. everything else is yours to fix.
+`--fix` copies the readme summary to the GitHub description. `gh workflow run settings.yml -R Quisharoo/.github` applies the settings now; `./settings.sh <repo>` does the same from your machine. everything else is yours to fix.
