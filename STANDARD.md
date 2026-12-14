@@ -41,6 +41,8 @@ the same checker runs before push on the owner's machines for public GitHub orig
 - the default branch can't be deleted or force-pushed, takes changes only through pull requests, and needs `standard / check` to pass. no approvals are required; admins can override a pull request, not push past it.
 - squash merges only, and the branch is deleted after. Auto-merge is allowed, so the owner's PRs merge once required checks pass.
 - dependabot alerts and security fixes, secret scanning, push protection and private vulnerability reporting are on.
+- the default workflow token is read-only and can't approve pull requests; a workflow that writes declares its own `permissions:`.
+- actions must be pinned to a full commit SHA, with the version in a comment. `.github/dependabot.yml` keeps the pins current through the `github-actions` ecosystem.
 
 [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md) here apply to every repo that has none of its own.
 
