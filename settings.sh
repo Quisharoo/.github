@@ -53,6 +53,14 @@ for repo in $repos; do
   gh api -X PUT "repos/$slug/vulnerability-alerts" >/dev/null
   gh api -X PUT "repos/$slug/automated-security-fixes" >/dev/null
   gh api -X PUT "repos/$slug/private-vulnerability-reporting" >/dev/null
+  # Least privilege: a workflow that writes declares its own permissions.
+  gh api -X PUT "repos/$slug/actions/permissions/workflow" \
+    -f default_workflow_permissions=read -F can_approve_pull_request_reviews=false >/dev/null
+  # A moved tag can't change what runs: GitHub refuses actions not pinned to a commit SHA.
+  # Keeps the repo's allowed_actions as it is.
+  allowed=$(gh api "repos/$slug/actions/permissions" --jq '.allowed_actions // "all"')
+  gh api -X PUT "repos/$slug/actions/permissions" \
+    -F enabled=true -f allowed_actions="$allowed" -F sha_pinning_required=true >/dev/null
   # A repo adds its own required checks, one status context per line, in
   # .github/required-checks. check-repo.mjs fails when the live rules differ.
   extra=$(gh api -H 'Accept: application/vnd.github.raw+json' \

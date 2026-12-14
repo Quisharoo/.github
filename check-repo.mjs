@@ -234,6 +234,19 @@ if (undeclared.length) fail(`${meta.default_branch} requires ${undeclared.map((c
 if ("delete_branch_on_merge" in meta && (meta.allow_merge_commit || meta.allow_rebase_merge || !meta.delete_branch_on_merge)) {
   fail("merging must be squash only, deleting the branch after: run settings.sh");
 }
+// actions settings are only visible with admin access, so CI's read-only token skips these
+const admin = (path) => {
+  const result = spawnSync("gh", ["api", path], { cwd: dir, encoding: "utf8" });
+  return result.status === 0 ? JSON.parse(result.stdout) : null;
+};
+const tokens = admin(`repos/${slug}/actions/permissions/workflow`);
+if (tokens && (tokens.default_workflow_permissions !== "read" || tokens.can_approve_pull_request_reviews)) {
+  fail("the default workflow token must be read-only and unable to approve pull requests (least privilege): run settings.sh, and declare permissions: in any workflow that writes");
+}
+const actions = admin(`repos/${slug}/actions/permissions`);
+if (actions && !actions.sha_pinning_required) {
+  fail("actions must be pinned to commit SHAs, so a moved tag can't change what runs: pin each uses: to a SHA with a version comment, add .github/dependabot.yml for github-actions, then run settings.sh");
+}
 if ("allow_auto_merge" in meta && !meta.allow_auto_merge) {
   fail("auto-merge must be allowed so the owner's PRs merge when checks pass: run settings.sh");
 }
