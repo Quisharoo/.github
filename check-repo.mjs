@@ -234,6 +234,9 @@ if (undeclared.length) fail(`${meta.default_branch} requires ${undeclared.map((c
 if ("delete_branch_on_merge" in meta && (meta.allow_merge_commit || meta.allow_rebase_merge || !meta.delete_branch_on_merge)) {
   fail("merging must be squash only, deleting the branch after: run settings.sh");
 }
+if ("allow_auto_merge" in meta && !meta.allow_auto_merge) {
+  fail("auto-merge must be allowed so the owner's PRs merge when checks pass: run settings.sh");
+}
 
 const caller = join(dir, ".github/workflows/standard.yml");
 if (!existsSync(caller) || !readFileSync(caller, "utf8").includes("Quisharoo/.github/.github/workflows/standard.yml")) {

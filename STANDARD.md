@@ -39,7 +39,7 @@ the same checker runs before push on the owner's machines for public GitHub orig
 [settings.sh](settings.sh) applies these to every public repo, and the checker reads them back:
 
 - the default branch can't be deleted or force-pushed, takes changes only through pull requests, and needs `standard / check` to pass. no approvals are required; admins can override a pull request, not push past it.
-- squash merges only, and the branch is deleted after.
+- squash merges only, and the branch is deleted after. Auto-merge is allowed, so the owner's PRs merge once required checks pass.
 - dependabot alerts and security fixes, secret scanning, push protection and private vulnerability reporting are on.
 
 [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md) here apply to every repo that has none of its own.

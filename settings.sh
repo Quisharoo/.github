@@ -48,7 +48,7 @@ done
 
 for repo in $repos; do
   slug="$owner/$repo"
-  gh repo edit "$slug" --delete-branch-on-merge --enable-squash-merge \
+  gh repo edit "$slug" --delete-branch-on-merge --enable-squash-merge --enable-auto-merge \
     --enable-merge-commit=false --enable-rebase-merge=false >/dev/null
   gh api -X PUT "repos/$slug/vulnerability-alerts" >/dev/null
   gh api -X PUT "repos/$slug/automated-security-fixes" >/dev/null
