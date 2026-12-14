@@ -53,11 +53,18 @@ for repo in $repos; do
   gh api -X PUT "repos/$slug/vulnerability-alerts" >/dev/null
   gh api -X PUT "repos/$slug/automated-security-fixes" >/dev/null
   gh api -X PUT "repos/$slug/private-vulnerability-reporting" >/dev/null
+  # A repo adds its own required checks, one status context per line, in
+  # .github/required-checks. check-repo.mjs fails when the live rules differ.
+  extra=$(gh api -H 'Accept: application/vnd.github.raw+json' \
+    "repos/$slug/contents/.github/required-checks" 2>/dev/null || true)
+  repo_ruleset=$(jq --arg extra "$extra" '
+    ($extra | split("\n") | map(select(length > 0)) | map({context: ., integration_id: 15368})) as $more
+    | (.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks) += $more' <<<"$ruleset")
   id=$(gh api "repos/$slug/rulesets" --jq '.[] | select(.name == "standard") | .id')
   if [ -n "$id" ]; then
-    gh api -X PUT "repos/$slug/rulesets/$id" --input - <<<"$ruleset" >/dev/null
+    gh api -X PUT "repos/$slug/rulesets/$id" --input - <<<"$repo_ruleset" >/dev/null
   else
-    gh api -X POST "repos/$slug/rulesets" --input - <<<"$ruleset" >/dev/null
+    gh api -X POST "repos/$slug/rulesets" --input - <<<"$repo_ruleset" >/dev/null
   fi
   echo "$slug: settings applied"
 done

@@ -221,6 +221,15 @@ const required = rules
   .filter((r) => r.type === "required_status_checks")
   .flatMap((r) => r.parameters.required_status_checks.map((c) => c.context));
 if (!required.includes("standard / check")) fail(`${meta.default_branch} must require the "standard / check" status: run settings.sh`);
+// a repo's own required checks live in .github/required-checks, one per line
+const declaredPath = join(dir, ".github/required-checks");
+const declared = existsSync(declaredPath)
+  ? readFileSync(declaredPath, "utf8").split("\n").map((l) => l.trim()).filter(Boolean)
+  : [];
+const missing = declared.filter((c) => !required.includes(c));
+if (missing.length) fail(`${meta.default_branch} does not require ${missing.map((c) => `"${c}"`).join(", ")} from .github/required-checks: run settings.sh`);
+const undeclared = required.filter((c) => c !== "standard / check" && !declared.includes(c));
+if (undeclared.length) fail(`${meta.default_branch} requires ${undeclared.map((c) => `"${c}"`).join(", ")}, which .github/required-checks does not list: add them there, or remove the rule`);
 // merge settings are only visible with push access, so CI's read-only token skips this
 if ("delete_branch_on_merge" in meta && (meta.allow_merge_commit || meta.allow_rebase_merge || !meta.delete_branch_on_merge)) {
   fail("merging must be squash only, deleting the branch after: run settings.sh");
