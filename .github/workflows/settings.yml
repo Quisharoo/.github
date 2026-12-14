@@ -40,4 +40,10 @@ jobs:
             echo "::error::add the SETTINGS_TOKEN secret to Quisharoo/.github (see the header of .github/workflows/settings.yml)"
             exit 1
           fi
+          status=$(gh api -i repos/Quisharoo/.github 2>/dev/null | head -1 || true)
+          case "$status" in
+            *" 200"*) ;;
+            *" 401"*) echo "::error::GitHub rejected SETTINGS_TOKEN (401: wrong, revoked or expired). Create a new token as the header of .github/workflows/settings.yml says, then: gh secret set SETTINGS_TOKEN -R Quisharoo/.github"; exit 1 ;;
+            *) echo "::error::SETTINGS_TOKEN can't read Quisharoo/.github ($status): give it All repositories, Administration read and write, Contents read"; exit 1 ;;
+          esac
           ./settings.sh
