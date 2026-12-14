@@ -6,6 +6,10 @@ name: standard
 
 on:
   workflow_call:
+    inputs:
+      consumer:
+        type: string
+        default: ''
 
 # Read-only token: the check reads repo metadata and never writes.
 permissions:
@@ -17,9 +21,13 @@ jobs:
     permissions:
       contents: read
     steps:
+      - name: Only the central audit may select another repository
+        if: inputs.consumer && (github.repository != 'Quisharoo/.github' || github.event_name == 'pull_request')
+        run: exit 1
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
+          repository: ${{ inputs.consumer || github.repository }}
           fetch-depth: ${{ github.event_name == 'schedule' && '0' || '1' }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -28,10 +36,10 @@ jobs:
           path: .standard
           ref: ${{ github.repository == 'Quisharoo/.github' && github.sha || 'main' }}
       - name: Test independent PR fixtures
-        if: github.repository == 'Quisharoo/.github'
+        if: github.repository == 'Quisharoo/.github' && !inputs.consumer
         run: node --test .standard/independent-pr/check.test.mjs
       - name: Check for stacked commits
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' && !inputs.consumer
         uses: ./.standard/independent-pr
         env:
           GH_TOKEN: ${{ github.token }}
@@ -41,7 +49,8 @@ jobs:
       - name: readme, license and agent files
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node .standard/check-repo.mjs .
+          TARGET: ${{ inputs.consumer || github.repository }}
+        run: GITHUB_REPOSITORY="$TARGET" node .standard/check-repo.mjs .
       - name: list tracked markdown and html
         id: files
         run: echo "list=$(git ls-files '*.md' '*.html' | tr '\n' ' ')" >> "$GITHUB_OUTPUT"

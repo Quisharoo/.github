@@ -1,0 +1,31 @@
+name: Verify public consumers
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  discover:
+    runs-on: ubuntu-latest
+    outputs:
+      repos: ${{ steps.list.outputs.repos }}
+    steps:
+      - id: list
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          repos=$(gh api --paginate --slurp 'users/Quisharoo/repos?type=owner&per_page=100' |
+            jq -ce '[.[][] | select(.visibility == "public" and (.fork or .archived or .disabled | not) and .name != ".github") | .full_name] | select(length > 0)')
+          echo "repos=$repos" >> "$GITHUB_OUTPUT"
+  verify:
+    needs: discover
+    strategy:
+      fail-fast: false
+      matrix:
+        repo: ${{ fromJSON(needs.discover.outputs.repos) }}
+    uses: ./.github/workflows/standard.yml
+    with:
+      consumer: ${{ matrix.repo }}
