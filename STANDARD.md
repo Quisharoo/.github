@@ -25,7 +25,7 @@ every public Quisharoo repo follows the same shape, so a reader knows where to l
 - a `LICENSE` file. new code is MIT.
 - one instructions file for agents: `AGENTS.md`. a `CLAUDE.md` may only contain `@AGENTS.md`.
 - every link in tracked markdown and html resolves, without redirects.
-- a repo's own required status checks are listed in `.github/required-checks`, one per line; `settings.sh` requires them and nothing else is required.
+- a repo's own required status checks are listed in `.github/required-checks`, one per line; `settings.sh` requires them and nothing else is required. revisit if the file is mostly edited to catch up with changes made in github's settings: then have `settings.sh` read the ruleset instead.
 - `.github/workflows/standard.yml` calls the shared workflow, so the checks run on every pull request, every push to main and weekly.
 
 ## nothing private
