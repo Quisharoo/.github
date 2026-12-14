@@ -29,6 +29,7 @@ every public Quisharoo repo follows the same shape, so a reader knows where to l
 - every link in tracked markdown and html resolves, without redirects.
 - a repo's own required status checks are listed in `.github/required-checks`, one per line; `settings.sh` requires them and nothing else is required. revisit if the file is mostly edited to catch up with changes made in github's settings: then have `settings.sh` read the ruleset instead.
 - `.github/workflows/standard.yml` calls the shared workflow, so the checks run on every pull request, every push to main and weekly.
+- it also calls [the Dependabot workflow](.github/workflows/dependabot-automerge.yml), so Dependabot pull requests merge once required checks pass. nobody reviews a bump; a red check is the signal, and it gets fixed like any other failure.
 
 ## nothing private
 
@@ -44,7 +45,7 @@ the same checker runs before push on the owner's machines for public GitHub orig
 - squash merges only, and the branch is deleted after. Auto-merge is allowed, so the owner's PRs merge once required checks pass.
 - dependabot alerts and security fixes, secret scanning, push protection and private vulnerability reporting are on.
 - the default workflow token is read-only and can't approve pull requests; a workflow that writes declares its own `permissions:`.
-- actions must be pinned to a full commit SHA, with the version in a comment. `.github/dependabot.yml` keeps the pins current through the `github-actions` ecosystem.
+- actions must be pinned to a full commit SHA, with the version in a comment. `.github/dependabot.yml` keeps the pins current through the `github-actions` ecosystem, and covers each package manager the repo uses. updates are grouped, one pull request per ecosystem.
 
 [SECURITY.md](SECURITY.md) and [CONTRIBUTING.md](CONTRIBUTING.md) here apply to every repo that has none of its own.
 

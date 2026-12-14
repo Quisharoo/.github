@@ -13,3 +13,8 @@ permissions:
 jobs:
   standard:
     uses: ./.github/workflows/standard.yml
+  dependabot:
+    permissions:
+      contents: write
+      pull-requests: write
+    uses: ./.github/workflows/dependabot-automerge.yml

@@ -255,6 +255,11 @@ const caller = join(dir, ".github/workflows/standard.yml");
 if (!existsSync(caller) || !readFileSync(caller, "utf8").includes("Quisharoo/.github/.github/workflows/standard.yml")) {
   fail(".github/workflows/standard.yml must call Quisharoo/.github/.github/workflows/standard.yml@main");
 }
+// This repo calls its own workflows from self.yml.
+const automergeCaller = slug === "Quisharoo/.github" ? join(dir, ".github/workflows/self.yml") : caller;
+if (existsSync(automergeCaller) && !/workflows\/dependabot-automerge\.yml/.test(readFileSync(automergeCaller, "utf8"))) {
+  fail(".github/workflows/standard.yml must also call Quisharoo/.github/.github/workflows/dependabot-automerge.yml@main, so Dependabot PRs merge once checks pass: add a dependabot job with permissions contents: write and pull-requests: write (see that file's header)");
+}
 
 if (failures.length) {
   console.error(`${slug} does not meet the standard:\n` + failures.map((f) => `  - ${f}`).join("\n"));
