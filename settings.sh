@@ -63,8 +63,14 @@ for repo in $repos; do
     -F enabled=true -f allowed_actions="$allowed" -F sha_pinning_required=true >/dev/null
   # A repo adds its own required checks, one status context per line, in
   # .github/required-checks. check-repo.mjs fails when the live rules differ.
-  extra=$(gh api -H 'Accept: application/vnd.github.raw+json' \
-    "repos/$slug/contents/.github/required-checks" 2>/dev/null || true)
+  # gh prints an error body on stdout, so read the file only when it exists.
+  if ! extra=$(gh api -H 'Accept: application/vnd.github.raw+json' \
+    "repos/$slug/contents/.github/required-checks" 2>/dev/null); then
+    status=$(gh api -i "repos/$slug/contents/.github/required-checks" 2>/dev/null | head -1 || true)
+    [[ $status == *" 404 "* ]] ||
+      { echo "$slug: cannot read .github/required-checks ($status); retry" >&2; exit 1; }
+    extra=""
+  fi
   repo_ruleset=$(jq --arg extra "$extra" '
     ($extra | split("\n") | map(select(length > 0)) | map({context: ., integration_id: 15368})) as $more
     | (.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks) += $more' <<<"$ruleset")
