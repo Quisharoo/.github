@@ -24,6 +24,8 @@ jobs:
 
 Every rule in [STANDARD.md](STANDARD.md) is enforced by [check-repo.mjs](check-repo.mjs), a single Node file with no dependencies, plus a link check. A rule that isn't checked isn't a rule. Each repo calls the same workflow at `@main`, so changing the standard here changes it everywhere, and the weekly run catches links that rot between pushes.
 
+Every push to main runs [Verify public consumers](.github/workflows/consumers.yml) against the default branch of every active public non-fork repository. Each job uses the same standard at the triggering commit. The central repository checks itself separately.
+
 The README summary is the only copy of a repo's one-line description: `--fix` copies it to GitHub, and the check fails if they differ.
 
 ## develop
