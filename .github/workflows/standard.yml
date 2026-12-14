@@ -7,15 +7,23 @@ name: standard
 on:
   workflow_call:
 
+# Read-only token: the check reads repo metadata and never writes.
+permissions:
+  contents: read
+
 jobs:
   check:
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           fetch-depth: ${{ github.event_name == 'schedule' && '0' || '1' }}
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
+          persist-credentials: false
           repository: Quisharoo/.github
           path: .standard
       - name: check private data in history
@@ -29,7 +37,7 @@ jobs:
         id: files
         run: echo "list=$(git ls-files '*.md' '*.html' | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
       - name: links
-        uses: lycheeverse/lychee-action@v2
+        uses: lycheeverse/lychee-action@e7477775783ea5526144ba13e8db5eec57747ce8 # v2.9.0
         with:
           # linkedin and npm refuse bots. no redirects, so a renamed repo or moved page fails.
           args: --no-progress --root-dir "${{ github.workspace }}" --exclude linkedin.com --exclude npmjs.com --exclude localhost --exclude 127.0.0.1 --max-redirects 0 --accept 200..=299,429 ${{ steps.files.outputs.list }}
