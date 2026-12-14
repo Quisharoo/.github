@@ -9,14 +9,12 @@ every public Quisharoo repo follows the same shape, so a reader knows where to l
 
 <one sentence: what it is and who it's for. identical to the GitHub description.>
 
-<sections named for the reader, in plain English: the problem it solves, what it
-does, how to start. technical detail belongs in docs/, linked from here.>
+<any sections you like>
 
 ## license
 <spdx name>, see [LICENSE](LICENSE).
 ```
 
-- write for a person deciding whether to use it, and let agents follow the links.
 - a tool shows how to install, run or check it in at least one code block.
 - `## license` is the last section.
 - no badges, no emoji, at most 120 lines.
