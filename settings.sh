@@ -63,6 +63,7 @@ for repo in $repos; do
     -F enabled=true -f allowed_actions="$allowed" -F sha_pinning_required=true >/dev/null
   # A repo adds its own required checks, one status context per line, in
   # .github/required-checks. check-repo.mjs fails when the live rules differ.
+  # required-checks.mjs owns the file's syntax, so this and the checker agree.
   # gh prints an error body on stdout, so read the file only when it exists.
   if ! extra=$(gh api -H 'Accept: application/vnd.github.raw+json' \
     "repos/$slug/contents/.github/required-checks" 2>/dev/null); then
@@ -71,9 +72,9 @@ for repo in $repos; do
       { echo "$slug: cannot read .github/required-checks ($status); retry" >&2; exit 1; }
     extra=""
   fi
-  repo_ruleset=$(jq --arg extra "$extra" '
-    ($extra | split("\n") | map(select(length > 0)) | map({context: ., integration_id: 15368})) as $more
-    | (.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks) += $more' <<<"$ruleset")
+  more=$(node "$(dirname -- "${BASH_SOURCE[0]}")/required-checks.mjs" <<<"$extra")
+  repo_ruleset=$(jq --argjson more "$more" '
+    (.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks) += $more' <<<"$ruleset")
   id=$(gh api "repos/$slug/rulesets" --jq '.[] | select(.name == "standard") | .id')
   if [ -n "$id" ]; then
     gh api -X PUT "repos/$slug/rulesets/$id" --input - <<<"$repo_ruleset" >/dev/null

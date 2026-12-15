@@ -13,7 +13,7 @@ on:
     - cron: "23 * * * *"
   push:
     branches: [main]
-    paths: [settings.sh, .github/workflows/settings.yml]
+    paths: [settings.sh, required-checks.mjs, .github/workflows/settings.yml]
   workflow_dispatch:
 
 permissions:
