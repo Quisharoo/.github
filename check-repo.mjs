@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { pipeline } from "node:stream/promises";
+import { ANY_SOURCE_PREFIX, parseRequiredChecks } from "./required-checks.mjs";
 
 // Compare candidates without publishing the owner's identifiers.
 const digest = value => createHash("sha256").update(value.toLowerCase()).digest("hex");
@@ -235,18 +236,9 @@ const requiredChecks = rules
   .flatMap((r) => r.parameters.required_status_checks);
 const required = requiredChecks.map((c) => c.context);
 if (!required.includes("standard / check")) fail(`${meta.default_branch} must require the "standard / check" status: run settings.sh`);
-// a repo's own required checks live in .github/required-checks, one per line.
-// GitHub Actions posts them, unless the line starts with "any source: "
-// (a status another account posts, such as codex-review from ops-sync).
-const ACTIONS_APP = 15368;
-const ANY_SOURCE = "any source: ";
+// a repo's own required checks live in .github/required-checks; required-checks.mjs owns its syntax
 const declaredPath = join(dir, ".github/required-checks");
-const declaredChecks = existsSync(declaredPath)
-  ? readFileSync(declaredPath, "utf8").split("\n").map((l) => l.trim()).filter(Boolean)
-    .map((l) => l.startsWith(ANY_SOURCE)
-      ? { context: l.slice(ANY_SOURCE.length).trim(), app: null }
-      : { context: l, app: ACTIONS_APP })
-  : [];
+const declaredChecks = existsSync(declaredPath) ? parseRequiredChecks(readFileSync(declaredPath, "utf8")) : [];
 const declared = declaredChecks.map((c) => c.context);
 // The settings workflow applies a merged change within the hour, so a pull
 // request or a fresh push only warns; the weekly run and a local run fail.
@@ -260,11 +252,11 @@ const missing = declared.filter((c) => !required.includes(c));
 if (missing.length) settingsPending(`${meta.default_branch} does not require ${missing.map((c) => `"${c}"`).join(", ")} from .github/required-checks: ${applyNow}`);
 const wrongSource = declaredChecks.filter((d) => {
   const live = requiredChecks.find((c) => c.context === d.context);
-  return live && (live.integration_id ?? null) !== d.app;
+  return live && (live.integration_id ?? null) !== (d.integration_id ?? null);
 });
 if (wrongSource.length) settingsPending(`${meta.default_branch} requires ${wrongSource.map((c) => `"${c.context}"`).join(", ")} from a different source than .github/required-checks declares: ${applyNow}`);
 const undeclared = required.filter((c) => c !== "standard / check" && !declared.includes(c));
-if (undeclared.length) settingsPending(`${meta.default_branch} requires ${undeclared.map((c) => `"${c}"`).join(", ")}, which .github/required-checks does not list: add them there (prefix "${ANY_SOURCE}" for a status another account posts, such as codex-review), or ${applyNow} to remove the rule`);
+if (undeclared.length) settingsPending(`${meta.default_branch} requires ${undeclared.map((c) => `"${c}"`).join(", ")}, which .github/required-checks does not list: add them there (prefix "${ANY_SOURCE_PREFIX}" for a status another account posts, such as codex-review), or ${applyNow} to remove the rule`);
 // merge settings are only visible with push access, so CI's read-only token skips this
 if ("delete_branch_on_merge" in meta && (meta.allow_merge_commit || meta.allow_rebase_merge || !meta.delete_branch_on_merge)) {
   fail("merging must be squash only, deleting the branch after: run settings.sh");

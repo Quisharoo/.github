@@ -70,7 +70,7 @@ esac
 }
 
 test("required checks declare their source: GitHub Actions, or any source for an account's status", t => {
-  const declared = "build\nany source: codex-review\n";
+  const declared = "build\nany source:  codex-review\n"; // two spaces: both readers must agree
   const matching = rulesRepo(t, [{ context: "build", integration_id: 15368 }, { context: "codex-review" }], declared);
   assert.equal(matching.status, 0, matching.stderr);
 
@@ -90,7 +90,7 @@ test("required checks declare their source: GitHub Actions, or any source for an
 test("settings.sh requires any-source checks without tying them to GitHub Actions", t => {
   const dir = mkdtempSync(join(tmpdir(), "standard-settings-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  writeFileSync(join(dir, "required-checks"), "contract\nbuild (22.x)\nany source: codex-review\n");
+  writeFileSync(join(dir, "required-checks"), "contract\nbuild (22.x)\nany source:  codex-review\n");
   writeFileSync(join(dir, "gh"), `#!/bin/bash
 args="$*"
 case "$args" in
