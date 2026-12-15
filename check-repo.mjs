@@ -175,15 +175,28 @@ if (!existsSync(readmePath)) {
     }
   }
 
-  // headings outside code blocks. sections are named for the reader, so only
-  // license is fixed: it must exist and come last.
-  let inCode = false;
-  const headings = [];
-  for (const line of lines) {
-    if (line.startsWith("```")) inCode = !inCode;
-    else if (!inCode && /^#{1,6} /.test(line)) headings.push(line);
+  // A closing fence must use the same character and be at least as long.
+  let fence = null;
+  const h2 = [];
+  const future = /\b(?:roadmap|coming\s+(?:next|soon)|planned|todo|future\s+(?:work|plans))\b/i;
+  for (const [index, line] of lines.entries()) {
+    const marker = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+    if (fence) {
+      if (marker && marker[1].startsWith(fence) && !marker[2].trim()) fence = null;
+      continue;
+    }
+    if (marker) {
+      fence = marker[1];
+      continue;
+    }
+    const heading = line.match(/^ {0,3}(#{1,6})[ \t]+(.*)$/);
+    if (!heading) continue;
+    const title = heading[2].trim().toLowerCase();
+    if (heading[1] === "##") h2.push(title);
+    if (future.test(title)) {
+      fail(`README.md:${index + 1}: describe only what exists. Delete the section and track it as a bead.`);
+    }
   }
-  const h2 = headings.filter((h) => h.startsWith("## ")).map((h) => h.slice(3).trim().toLowerCase());
   if (h2.at(-1) !== "license") {
     fail(`README.md needs a "## license" section, last\n    found: ${h2.map((s) => `"## ${s}"`).join(", ") || "none"}`);
   }

@@ -17,6 +17,7 @@ every public Quisharoo repo follows the same shape, so a reader knows where to l
 
 - a tool shows how to install, run or check it in at least one code block.
 - `## license` is the last section.
+- describe only what exists. delete roadmap, coming next, coming soon, planned, todo, future work and future plans sections and track them as beads.
 - no badges, no emoji, at most 120 lines.
 - a repo with the `writing` or `website` topic isn't a tool to install, so it doesn't need a code block.
 
