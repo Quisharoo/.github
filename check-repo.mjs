@@ -4,47 +4,14 @@
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { existsSync, readFileSync, lstatSync, readlinkSync } from "node:fs";
 import { join } from "node:path";
-import { createHash } from "node:crypto";
 import { once } from "node:events";
 import { pipeline } from "node:stream/promises";
 import { ANY_SOURCE_PREFIX, parseRequiredChecks } from "./required-checks.mjs";
+import { privateReason } from "./private-data.mjs";
 
-// Compare candidates without publishing the owner's identifiers.
-const digest = value => createHash("sha256").update(value.toLowerCase()).digest("hex");
-const personal = new Set([
-  "151f887799c7ac121e65c74e2894bee567cf148bc06c733b2385eb86bb080c39",
-  "e4981f0b83ed316c653535e961c4342dc7f683439d1aac1a5c4e042dd790f528",
-  "294aa8d75483b8331e3ba6a7f24aea15202747f36de65197e7bc6194880b2558",
-  "047de0f543c7e3596bb6dbd0e65f2c30357720a63eca423f08c52fae314f6806",
-  "9fe430e5274621be518924ed90d2355f39eeb1d4d98fb00ea0022f3a26ba5595",
-  "07ed400759a0f606a8b5bfa84712aabe7d1b1c45cb6536c8a5727446b6647b84",
-  "c00ba46a18301090415137204d384fcd23d85f92a342c81f58f3cc2f5a9421fc",
-  "d6a81f224bbf2f7c22baddbd5d40730eb20cfb0b3d74e10cab61788214caceb1",
-]);
-const privateRules = [
-  ["private DNS name", /\b[\w-]+\.ts\.net\b/i],
-  ["shared network address", /\b100\.(?:6[4-9]|[7-9]\d|1[01]\d|12[0-7])(?:\.(?:25[0-5]|2[0-4]\d|1?\d?\d)){2}\b/],
-  ["private key", /-----BEGIN (?:[A-Z0-9]+ )*PRIVATE KEY(?: BLOCK)?-----/],
-  ["provider token", /\b(?:gh[pousr]_[a-z\d]{30,}|github_pat_[a-z\d_]{22,}|xox[baprs]-[a-z\d-]{10,}|sk-(?:proj-)?[a-z\d_-]{24,}|(?:AKIA|ASIA)[A-Z\d]{16}|sk_live_[a-z\d]{20,}|glpat-[\w-]{20,})/i],
-  ["raw secret", /^\s*[a-f\d]{64}\s*$/i],
-];
 function inspect(path, content) {
   for (const [i, line] of content.split("\n").entries()) {
-    if (/\bpublic-ok:\s+\S/.test(line)) continue;
-    let reason = privateRules.find(([, pattern]) => pattern.test(line))?.[0];
-    if (/\/users\/|@/i.test(line)) {
-      for (const [candidate] of line.matchAll(/\/Users\/[\w-]+|[\w.+-]{1,64}@[\w.-]{1,128}\.[a-z]+/gi)) {
-        if (personal.has(digest(candidate))) reason = "personal address or path";
-      }
-    }
-    // Common words are private only in host position.
-    if (/ssh|scp|sftp|rsync|host|@/i.test(line)) {
-      for (const [, host] of line.matchAll(/(?:\b(?:ssh|scp|sftp|rsync|Host(?:Name)?)\s+(?:-[ipFJlo]\s+\S+\s+|-[^\s]+\s+)*|ssh:\/\/|@)(?:[\w.-]+@)?([\w-]+)\b(?!\.[\w-])/gi)) {
-        if (personal.has(digest(host))) reason = "private SSH host";
-      }
-    }
-    // A literal synthetic PEM fixture, including its entire body and footer.
-    if (reason === "private key" && digest(line) === "aeed38a39e8b6d2438b144cff3950c439e11813e65e25380daf0e001e46217e7") continue;
+    const reason = privateReason(line);
     if (reason) fail(`${path}:${i + 1}: ${reason}. Remove from affected commits or mark a harmless example with public-ok: and a reason on that line.`);
   }
 }

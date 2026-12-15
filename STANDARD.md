@@ -36,6 +36,8 @@ every public Quisharoo repo follows the same shape, so a reader knows where to l
 
 the checker scans tracked files for private network names and addresses, personal paths and email, SSH aliases in host position, private key headers and common token formats. it prints the file, line and rule without quoting the match. remove private data from unpublished commits before pushing. for a harmless example only, add a comment containing `public-ok:` and a reason on that line.
 
+on every pull request the standard also applies these rules to the PR title, body and every commit message, which are public as soon as they are pushed. machine nicknames in prose pass; in host position they are still private. an edited body is checked again on the next push.
+
 the same checker runs before push on the owner's machines for public GitHub origins. it checks outgoing objects, including intermediate commits. the weekly run checks all fetched history (`--history` on a full clone). a historical finding names the blob so you can locate it with `git log --all --find-object=<blob>`. rotate exposed credentials immediately.
 
 ## settings

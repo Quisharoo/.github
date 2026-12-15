@@ -28,7 +28,8 @@ jobs:
         with:
           persist-credentials: false
           repository: ${{ inputs.consumer || github.repository }}
-          fetch-depth: ${{ github.event_name == 'schedule' && '0' || '1' }}
+          # Full history for the weekly scan and for a PR's commit messages.
+          fetch-depth: ${{ (github.event_name == 'schedule' || github.event_name == 'pull_request') && '0' || '1' }}
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
@@ -37,12 +38,16 @@ jobs:
           ref: ${{ github.repository == 'Quisharoo/.github' && github.sha || 'main' }}
       - name: Test repository and independent PR checks
         if: github.repository == 'Quisharoo/.github' && !inputs.consumer
-        run: node --test .standard/check-repo.test.mjs .standard/independent-pr/check.test.mjs
+        run: node --test .standard/check-repo.test.mjs .standard/published-text.test.mjs .standard/independent-pr/check.test.mjs
       - name: Check for stacked commits
         if: github.event_name == 'pull_request' && !inputs.consumer
         uses: ./.standard/independent-pr
         env:
           GH_TOKEN: ${{ github.token }}
+      # The event's text reaches the script through the event file, never the shell.
+      - name: check private data in the PR title, body and commit messages
+        if: github.event_name == 'pull_request' && !inputs.consumer
+        run: node .standard/published-text.mjs
       - name: check private data in history
         if: github.event_name == 'schedule'
         run: node .standard/check-repo.mjs . --history
