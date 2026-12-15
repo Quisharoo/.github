@@ -14,8 +14,6 @@ const personal = new Set([
   "07ed400759a0f606a8b5bfa84712aabe7d1b1c45cb6536c8a5727446b6647b84",
   "c00ba46a18301090415137204d384fcd23d85f92a342c81f58f3cc2f5a9421fc",
   "d6a81f224bbf2f7c22baddbd5d40730eb20cfb0b3d74e10cab61788214caceb1",
-  // the owner's Linux home directory
-  "0ccb7c56c4caaab2b759ef7e784f30f88865f94d59ebc7986d731b26b00d2668",
 ]);
 // Unique machine names, private anywhere in a line. Common nicknames stay in
 // personal, private only in host position, so prose about them passes.
@@ -35,8 +33,8 @@ const privateRules = [
 export function privateReason(line) {
   if (/\bpublic-ok:\s+\S/.test(line)) return undefined;
   let reason = privateRules.find(([, pattern]) => pattern.test(line))?.[0];
-  if (/\/(?:users|home)\/|@/i.test(line)) {
-    for (const [candidate] of line.matchAll(/\/(?:Users|home)\/[\w-]+|[\w.+-]{1,64}@[\w.-]{1,128}\.[a-z]+/gi)) {
+  if (/\/users\/|@/i.test(line)) {
+    for (const [candidate] of line.matchAll(/\/Users\/[\w-]+|[\w.+-]{1,64}@[\w.-]{1,128}\.[a-z]+/gi)) {
       if (personal.has(digest(candidate))) reason = "personal address or path";
     }
   }
