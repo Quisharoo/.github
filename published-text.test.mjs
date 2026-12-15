@@ -43,6 +43,14 @@ test("every commit in the PR is scanned, each with its own location", t => {
   assert.equal(found[0].reason, "shared network address");
 });
 
+test("a commit message cannot hide text behind a separator character", t => {
+  const { dir, head } = repo(t);
+  execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@example.com", "commit", "-q", "--allow-empty", "-F", "-"], { cwd: dir, input: `Fix deploy\x1e\nAddress ${ADDRESS}\n` });
+  const tip = execFileSync("git", ["rev-parse", "HEAD"], { cwd: dir, encoding: "utf8" }).trim();
+  const found = scanPublished(commitMessages(head, tip, dir));
+  assert.deepEqual(found.map(f => [f.line, f.reason]), [[2, "shared network address"]]);
+});
+
 test("in CI a finding fails with its location and the fix; clean text passes", t => {
   const { dir, base, head } = repo(t);
   const run = (body, commits) => {

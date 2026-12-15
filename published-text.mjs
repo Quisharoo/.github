@@ -20,14 +20,12 @@ export function scanPublished(parts) {
     }));
 }
 
-/** Every commit message in base..head, in the repository at cwd. */
+/** Every commit message in base..head, in the repository at cwd. Each message
+ * is read on its own, so no character in it can be mistaken for a boundary. */
 export function commitMessages(base, head, cwd = ".") {
-  return execFileSync("git", ["log", "--format=%H%x00%B%x1e", `${base}..${head}`], { cwd, encoding: "utf8", maxBuffer: 64 << 20 })
-    .split("\x1e").map(entry => entry.replace(/^\n/, "")).filter(Boolean)
-    .map(entry => {
-      const [sha, text] = entry.split("\0");
-      return { where: `commit ${sha.slice(0, 12)}`, text };
-    });
+  const git = (...args) => execFileSync("git", args, { cwd, encoding: "utf8", maxBuffer: 64 << 20 });
+  return git("rev-list", `${base}..${head}`).split("\n").filter(Boolean)
+    .map(sha => ({ where: `commit ${sha.slice(0, 12)}`, text: git("show", "-s", "--format=%B", sha) }));
 }
 
 if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
