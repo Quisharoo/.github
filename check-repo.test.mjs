@@ -44,7 +44,7 @@ esac
 // hub-b3nuv: codex-review is posted by an account, not GitHub Actions, so a
 // required check tied to the Actions app could never pass, and an untied one
 // was reported as undeclared and removed.
-function rulesRepo(t, liveChecks, declared) {
+function rulesRepo(t, liveChecks, declared, slug = "example/tool") {
   const dir = mkdtempSync(join(tmpdir(), "standard-checks-"));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   execFileSync("git", ["init", "-q", dir]);
@@ -52,20 +52,24 @@ function rulesRepo(t, liveChecks, declared) {
   mkdirSync(join(dir, ".github/workflows"), { recursive: true });
   writeFileSync(join(dir, ".github/workflows/standard.yml"),
     "Quisharoo/.github/.github/workflows/standard.yml@main\nQuisharoo/.github/.github/workflows/dependabot-automerge.yml@main");
+  if (slug.endsWith("/.github")) {
+    writeFileSync(join(dir, ".github/workflows/standard.yml"), slug + "/.github/workflows/standard.yml@main");
+    writeFileSync(join(dir, ".github/workflows/self.yml"), "./.github/workflows/dependabot-automerge.yml");
+  }
   writeFileSync(join(dir, ".github/required-checks"), declared);
   writeFileSync(join(dir, "LICENSE"), "MIT");
-  writeFileSync(join(dir, "README.md"), "# tool\n\nA tool.\n\n```sh\ntool\n```\n\n## license\nMIT\n");
+  writeFileSync(join(dir, "README.md"), "# " + slug.split("/")[1] + "\n\nA tool.\n\n```sh\ntool\n```\n\n## license\nMIT\n");
   const rules = [{ type: "deletion" }, { type: "non_fast_forward" }, { type: "pull_request" },
     { type: "required_status_checks", parameters: { required_status_checks: [{ context: "standard / check" }, ...liveChecks] } }];
   writeFileSync(join(dir, "gh"), `#!/bin/sh
 case "$2" in
-  repos/example/tool) echo '{"description":"A tool.","default_branch":"main"}' ;;
+  repos/${slug}) echo '{"description":"A tool.","default_branch":"main"}' ;;
   */rules/branches/main) echo '${JSON.stringify(rules)}' ;;
   *) exit 1 ;;
 esac
 `, { mode: 0o755 });
   return spawnSync(process.execPath, [fileURLToPath(new URL("./check-repo.mjs", import.meta.url)), dir], {
-    encoding: "utf8", env: { ...process.env, GITHUB_REPOSITORY: "example/tool", GITHUB_EVENT_NAME: "", PATH: dir + ":" + process.env.PATH },
+    encoding: "utf8", env: { ...process.env, GITHUB_REPOSITORY: slug, GITHUB_EVENT_NAME: "", PATH: dir + ":" + process.env.PATH },
   });
 }
 
@@ -114,4 +118,11 @@ exit 0
     { context: "build (22.x)", integration_id: 15368 },
     { context: "codex-review" },
   ]);
+});
+
+test("the shared repository calls Dependabot from self.yml across owner case changes", t => {
+  for (const slug of ["Quisharoo/.github", "quisharoo/.github"]) {
+    const result = rulesRepo(t, [], "", slug);
+    assert.equal(result.status, 0, result.stderr);
+  }
 });
